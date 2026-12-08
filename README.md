@@ -27,6 +27,9 @@ Evaluated on BLS12-381 for &eta; = 8 (<i>Z</i> &isin; [0, 13,120], <i>N</i><sub>
 | **Exact Frame Recovery** | `true` (256/256) | `true` (256/256) | `true` (256/256) |
 
 ---
+
+---
+
 ## 🚀 Key Architectural Features
 
 1. **Non-Systematic Reed&ndash;Solomon Puncturing Defense (Rate <i>R</i> = 0.75) &amp; Monolithic KEM:**
@@ -57,7 +60,6 @@ Evaluated on BLS12-381 for &eta; = 8 (<i>Z</i> &isin; [0, 13,120], <i>N</i><sub>
    - **Base-3 Carry Avalanche &amp; Mask Preservation:** Homomorphic aggregation of odd (<i>T</i> = 3) or even (<i>T</i> = 2) coalitions in <b>G</b><sub><i>T</i></sub> either triggers inter-digit ternary carries (3 = 10<sub>3</sub>, 4 = 11<sub>3</sub>) or leaves the global masks (<b>w</b>, <b>m</b>) uncancelled, causing a catastrophic 254&ndash;255 / 255-symbol decoding failure.
    - **Separate-Pair Unpacking &amp; Tier-2 Sealing:** Coalitions unpacking disjoint ciphertext pairs into <b>F</b><sub>256</sub><sup><i>n</i></sup> remain blocked by cohort-blocker mismatches (<b>w</b><sub>target</sub> + <b>w</b><sub>other</sub>), preserved attribute discrepancies on unauthorized profiles, and mandatory Tier-2 blocker rotation (<b>w</b> &rarr; <b>w</b>&prime;, expected discrepancy &approx; 127.5 &gt; <i>J</i>(128, 64) = 38) whenever cumulative compromise reaches <i>r</i><sub>cum</sub> &ge; 2.
 
-
 ---
 
 ## 🛠️ Repository Structure
@@ -67,7 +69,8 @@ Evaluated on BLS12-381 for &eta; = 8 (<i>Z</i> &isin; [0, 13,120], <i>N</i><sub>
   - Non-systematic RS [255, 192, 64]<sub>256</sub> (in 256 B container) encoder, zero-syndrome fast check (<b>S</b> = <b>0</b>), and guarded Berlekamp&ndash;Massey decoder.
   - Monolithic KEM encapsulation and verification functions (&kappa;&#770; || &kappa;&#771; || <i>B</i> || &sigma; || &Sigma;).
   - Stream-seeded PRG generator for policy-scoped ephemeral half-radius blind noise (<b>&xi;</b><sub><i>i</i></sub>), validated across 50,000 random frame pairs (Theoretical E[<i>s</i>] = 1.898, Empirical Mean Overlap = 1.904, Empirical Minimum wt = 35 &gt; 31, Collisions = 0).
-  - Cover-free clean window geometry verifier and 9 operational &amp; adversarial scenarios: на 9 operational &amp; adversarial scenarios (including legacy additive/cover-free Tier-1 ablations superseded by Scenario 10):
+  - Cover-free clean window geometry verifier and 9 operational &amp; adversarial scenarios:
+  - 9 operational &amp; adversarial scenarios (including legacy additive/cover-free Tier-1 ablations superseded by Scenario 10):
     - **Scenarios 1&ndash;2:** Baseline authorized broadcast &amp; stateless Tier-1 intra-epoch revocation (wt = 39 &gt; 31 vs. wt = 31 &le; 31).
     - **Scenarios 3A, 3B &amp; 4:** Algebraic odd coalition (<i>T</i> = 3 in <b>F</b><sub>256</sub>, wt = 43 &gt; 38), homomorphic odd coalition (<i>T</i> = 3 in <b>G</b><sub><i>T</i></sub>, Base-3 carry avalanche 255 / 255), and even coalition (<i>T</i> = 2, unmasked <b>w</b>, <b>m</b>: 254 / 255).
     - **Scenarios 5A&ndash;5B:** State-caching vulnerability reproduction on static Tier-1 (<b>&xi;</b><sub><i>i</i></sub> = <b>0</b>, wt = 12 &le; 31) and naive full-vector patch mitigation via stream-seeded blind noise (wt(<b>&xi;</b><sub><i>i</i></sub>) = 22: legitimate U<sub>1</sub> decoded at wt = 31 &le; 31; revoked U<sub>2</sub> blocked at wt = 39 &gt; 38 direct and wt = 47 &gt; 38 naive patch).
@@ -171,7 +174,7 @@ PART 8: DYNAMIC ENTROPY (xi_i) & MONOLITHIC KEM DEFENSE SUITE
 | :--- | :--- | :---: | :---: | :---: | :--- |
 | **Sc. 1** | Baseline Authorized Broadcast (Monolithic KEM) | 27 (U<sub>1</sub>, U<sub>2</sub>) | &le; 31 | `true` | ✅ Validated (0.180 s) |
 | **Sc. 2** | Legacy Additive Tier-1 Ablation (Stateless, <i>w</i><sub>pert</sub> = 12) | 39 (U<sub>2</sub>) / 31 (U<sub>1</sub>) | &gt; 38 / &le; 31 | `false` / `true` | 🛡️ Stateless Blocked (Legacy) |
-| **Sc. 3A** | Legacy Algebraic Odd Coalition Ablation (<i>T</i> = 3, 48 B Sub-Block) | 43 | &gt; 38 | `false` | 🛡️ Legacy Sub-Block Ablation ||
+| **Sc. 3A** | Legacy Algebraic Odd Coalition Ablation (<i>T</i> = 3, 48 B Sub-Block) | 43 | &gt; 38 | `false` | 🛡️ Legacy Sub-Block Ablation |
 | **Sc. 3B** | Homomorphic Odd Coalition (<i>T</i> = 3, 4 Operands in <b>G</b><sub><i>T</i></sub>) | 255 / 255 | &gt; 38 | `false` | 🛡️ Base-3 Carry Avalanche |
 | **Sc. 4** | Homomorphic Even Coalition (<i>T</i> = 2, Mask Self-Annihilation) | 254 / 255 | &gt; 38 | `false` | 🛡️ Masks (<b>w</b>, <b>m</b>) Intact |
 | **Sc. 5A** | State-Caching Patch on Legacy Static Tier-1 (<b>&xi;</b><sub><i>i</i></sub> = <b>0</b>) | 12 | &le; 31 | `true` | ⚠️ Vulnerable without <b>&xi;</b><sub><i>i</i></sub> |
@@ -301,7 +304,7 @@ If you utilize these scripts in your research, please cite the associated archiv
 ```bibtex
 @misc{chmora2026stealthabbe,
   author       = {Andrey L. Chmora},
-  title        = {Stealth ABBE: Carry-Free Homomorphic Packing, Key Aggregation and Blind Reed–Solomon Decoding},
+  title        = {Stealth ABBE: Carry-Free Homomorphic Packing, Key Aggregation and Blind Reed—Solomon Decoding},
   month        = {Dec},
   year         = {2026},
   publisher    = {Zenodo},
