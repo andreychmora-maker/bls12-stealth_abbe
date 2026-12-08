@@ -28,16 +28,14 @@ Evaluated on BLS12-381 for &eta; = 8 (<i>Z</i> &isin; [0, 13,120], <i>N</i><sub>
 
 ---
 
----
-
 ## 🚀 Key Architectural Features
 
-1. **Non-Systematic Reed&ndash;Solomon Puncturing Defense (Rate <i>R</i> = 0.75) &amp; Monolithic KEM:**
+### 1. **Non-Systematic Reed&ndash;Solomon Puncturing Defense (Rate <i>R</i> = 0.75) &amp; Monolithic KEM:**
    - Employs a non-systematic [255, 192, 64]<sub>256</sub> cyclic Reed&ndash;Solomon core embedded in a 256-byte container (<i>C</i><sub>RS</sub>[256, 192, 65]<sub>256</sub>) over <b>F</b><sub>256</sub> with a Berlekamp&ndash;Massey unique decoding radius of &alefsym; = 31 symbol errors.
    - Converts the systematic generator matrix <b>G</b><sub>std</sub> into a dense non-systematic generator <b>G</b><sub>ns</sub> = <b>Q</b><b>G</b><sub>std</sub> via a dense invertible scrambling matrix <b>Q</b> &isin; GL<sub>192</sub>(<b>F</b><sub>256</sub>) (denoted `S_mat` in `stealth-abbe-GT.m`) to enforce a 64-byte MDS puncturing margin (&delta; = 64 bytes), neutralizing direct linear matrix inversion attacks.
    - Encapsulates the 256-bit session key (&kappa;&#770;<sub><i>i</i></sub>, 32 B), SHA-256 integrity digest (&kappa;&#771;<sub><i>i</i></sub>, 32 B), Broadcast Roster (<i>B</i>, 64 B), session salt (&sigma;<sub><i>i</i></sub>, 16 B), and compact Schnorr signature (&Sigma;<sub><i>i</i></sub>, 48 B) into a single 192-byte monolithic payload (&kappa;<sub><i>i</i></sub>) with **0-byte** external header overhead.
 
-2. **Policy-Scoped Ephemeral Half-Radius Blind Noise (<b>&xi;</b><sub><i>i</i></sub>) &amp; Support Overlap Bounds:**
+### 2. **Policy-Scoped Ephemeral Half-Radius Blind Noise (<b>&xi;</b><sub><i>i</i></sub>) &amp; Support Overlap Bounds:**
    - **Support Intersection &amp; Byte Cancellations:** To neutralize inter-frame linear ciphertext addition (<b>c</b>&prime;<sub><i>i</i></sub> + <b>c</b>&prime;<sub><i>j</i></sub>) in asynchronous Mode B, the broadcaster injects stream-seeded ephemeral blind noise of weight <i>w</i><sub>&xi;</sub>. Under inter-frame addition, the combined error weight is wt(<b>&xi;</b><sub><i>i</i></sub> + <b>&xi;</b><sub><i>j</i></sub>) = 2&middot;<i>w</i><sub>&xi;</sub> &minus; <i>s</i> &minus; <i>c</i>, where <i>s</i> is the support intersection size (<i>s</i> ~ Hypergeometric(<i>n</i><sub>rs</sub> = 255, <i>K</i> = <i>w</i><sub>&xi;</sub>, <i>n</i><sub>draw</sub> = <i>w</i><sub>&xi;</sub>)) and <i>c</i> is the byte cancellation count over <b>F</b><sub>256</sub><sup>*</sup> (<i>c</i> ~ Binomial(<i>s</i>, 1/255)).
    - **Exact Single-Pair Tail Probabilities** (wt(<b>&xi;</b><sub><i>i</i></sub> + <b>&xi;</b><sub><i>j</i></sub>) &le; 31 over the 255-symbol cyclic RS core):
      - **RASD Mode B Baseline** wt(<b>&xi;</b><sub><i>i</i></sub>) = 27, <i>w</i><sub>pol</sub> &le; 4 (E[<i>s</i>] &approx; 2.859): Pr[wt &le; 31] = **4.89 &times; 10<sup>&minus;22</sup> (&approx; 2<sup>&minus;70.8</sup>)** (&approx; 4.53 &times; 10<sup>&minus;22</sup> &approx; 2<sup>&minus;70.9</sup> for <i>n</i> = 256).
@@ -45,18 +43,18 @@ Evaluated on BLS12-381 for &eta; = 8 (<i>Z</i> &isin; [0, 13,120], <i>N</i><sub>
      - Optional wide fuzzy-attribute profiles: wt(<b>&xi;</b><sub><i>i</i></sub>) = 22, <i>w</i><sub>pol</sub> &le; 9 (E[<i>s</i>] &approx; 1.898): Pr[wt &le; 31] = 2.30 &times; 10<sup>&minus;10</sup> (&approx; 2<sup>&minus;32.0</sup>); wt(<b>&xi;</b><sub><i>i</i></sub>) = 20, <i>w</i><sub>pol</sub> &le; 11 (E[<i>s</i>] &approx; 1.569): Pr[wt &le; 31] = 2.38 &times; 10<sup>&minus;6</sup> (&approx; 2<sup>&minus;18.7</sup>).
    - **Fast-Path Bypass:** For clean policies or synchronized RASD Mode A (<b>&xi;</b><sub><i>i</i></sub> = <b>0</b>), a fast zero-syndrome check (<b>S</b> = <b>0</b>) bypasses Berlekamp&ndash;Massey evaluation completely.
 
-3. **Two-Tier Cryptographic Revocation &amp; Adaptive GGM/RASD Quarantine:**
+### 3. **Two-Tier Cryptographic Revocation &amp; Adaptive GGM/RASD Quarantine:**
    - **Impossibility of Purely Additive Tier-1 Shifting (Proposition 3.1):** Purely additive policy shifting (<b>p</b><sub>&tau;</sub> = <b>p</b><sub>0</sub> + <b>&delta;</b><sub><i>i</i></sub>)&mdash;including cover-free subset assignments&mdash;fails against an adaptive revoked node retaining pre-revocation transcripts: the adversary isolates its static offset <b>e</b><sub>pol,<i>i</i></sub> in **1 frame** (disjoint <b>&xi;</b><sub>&tau;</sub>) or **7 frames** via coordinate-wise mode denoising (uniform <b>&xi;</b><sub>&tau;</sub>), dropping its residual error weight to **wt = 31** / **wt = 29 &le; &alefsym;** (decoded). A universal Jensen&ndash;AM&ndash;GM bound confirms this barrier across all code rates for <i>N</i> &ge; 4, rendering static cover-free revocation sub-blocks both insufficient and redundant.
    - **Tier-1 Quarantine &mdash; Zero-Header GGM Puncturable PRF (RASD, <i>r</i><sub>cum</sub> &le; 1):** Each user stores only <i>D</i> = &lceil;log<sub>2</sub> <i>N</i>&rceil; sibling seeds from a per-epoch binary GGM tree (**192 B** for <i>N</i> = 64; **320 B** for <i>N</i> = 1,024). Any active node U<sub><i>j</i></sub> (<i>j</i> &ne; <i>u</i>) derives the quarantine key <i>K</i><sub><i>u</i></sub> in &le; <i>D</i> PRG steps, whereas revoked U<sub><i>u</i></sub> has no path to <i>K</i><sub><i>u</i></sub>. Preserves the **0-byte visible revocation header**, <i>O</i>(1) frame size (24.1&ndash;48.0 KiB), and **1&times; pairing + <b>G</b><sub><i>T</i></sub> LUT unpack per frame**:
      - **Mode A (Synchronized Slot / DVT, <b>&xi;</b><sub><i>i</i></sub> = <b>0</b>):** Per-slot pad <b>&Delta;</b><sub><i>u</i>,<i>i</i></sub> = PRF(<i>K</i><sub><i>u</i></sub>, epoch || slot<sub><i>i</i></sub> || attempt<sub><i>i</i></sub>) achieves whole-window PRG/PRF confidentiality (**&le; 2<sup>&minus;128</sup>** under standard symmetric primitives), resolved blindly via <b>S</b> = <b>0</b> in **1.800 ms/frame** (63 checks in Magma; tens of microseconds in C/Rust).
      - **Mode B (Asynchronous Fuzzy Attributes, <i>w</i><sub>pol</sub> &le; 4, <i>w</i><sub>&xi;</sub> = 27):** Static epoch pad <b>&Delta;</b><sub><i>u</i></sub> = PRF(<i>K</i><sub><i>u</i></sub>, epoch) requires no static revocation sub-block, freeing the error budget for <i>w</i><sub>&xi;</sub> = 27 (**&approx; 2<sup>&minus;70.8</sup>/pair** against inter-frame addition; up to <i>w</i><sub>&xi;</sub> = 31 at <i>w</i><sub>pol</sub> = 0), resolved blindly in **8.000 ms/frame** in Magma while blocking adaptive U<sub><i>u</i></sub> at **255/255** errors even after full denoising.
    - **Tier-2 (Inter-Epoch Hard Reset &amp; Multi-Compromise Escalation Trigger):** Scheduled epoch rotation&mdash;or deterministic escalation upon cumulative exposure (<i>r</i><sub>cum</sub> &ge; 2) or reaching the certified Mode B frame budget <i>Q</i><sub>max</sub>&mdash;rotates the cohort blocker (<b>w</b> &rarr; <b>w</b>&prime;), blinding mask (<b>m</b> &rarr; <b>m</b>&prime;), and GGM epoch root (<i>L</i><sub>&epsilon;</sub> &rarr; <i>L</i>&prime;<sub>&epsilon;</sub>), permanently sealing the epoch boundary (&approx; 128 left-half errors) and resetting <b>&xi;</b><sub><i>i</i></sub> = <b>0</b>.
 
-4. **Cyclotomic ElGamal Engine (BLS12-381):**
+### 4. **Cyclotomic ElGamal Engine (BLS12-381):**
    - Block-wise additive ElGamal aggregation over BLS12-381 using carry-free Base-3 scalar embedding with ternary weights 3<sup>0</sup>, 3<sup>1</sup>, &hellip;, 3<sup>7</sup> (&eta; = 8, max scalar <i>Z</i> = 13,120).
    - Implements split-key pairing projection cancelled via cost-free cyclotomic inversion using Frobenius conjugation (<i>A</i><sup>&minus;1</sup> = <i>A</i><sup><i>p</i><sup>6</sup></sup>), followed by <i>O</i>(1) lookup-table (LUT) or Kangaroo short-interval discrete logarithm recovery.
 
-5. **Two-Layer Collusion Resistance:**
+### 5. **Two-Layer Collusion Resistance:**
    - **Base-3 Carry Avalanche &amp; Mask Preservation:** Homomorphic aggregation of odd (<i>T</i> = 3) or even (<i>T</i> = 2) coalitions in <b>G</b><sub><i>T</i></sub> either triggers inter-digit ternary carries (3 = 10<sub>3</sub>, 4 = 11<sub>3</sub>) or leaves the global masks (<b>w</b>, <b>m</b>) uncancelled, causing a catastrophic 254&ndash;255 / 255-symbol decoding failure.
    - **Separate-Pair Unpacking &amp; Tier-2 Sealing:** Coalitions unpacking disjoint ciphertext pairs into <b>F</b><sub>256</sub><sup><i>n</i></sup> remain blocked by cohort-blocker mismatches (<b>w</b><sub>target</sub> + <b>w</b><sub>other</sub>), preserved attribute discrepancies on unauthorized profiles, and mandatory Tier-2 blocker rotation (<b>w</b> &rarr; <b>w</b>&prime;, expected discrepancy &approx; 127.5 &gt; <i>J</i>(128, 64) = 38) whenever cumulative compromise reaches <i>r</i><sub>cum</sub> &ge; 2.
 
@@ -69,7 +67,6 @@ Evaluated on BLS12-381 for &eta; = 8 (<i>Z</i> &isin; [0, 13,120], <i>N</i><sub>
   - Non-systematic RS [255, 192, 64]<sub>256</sub> (in 256 B container) encoder, zero-syndrome fast check (<b>S</b> = <b>0</b>), and guarded Berlekamp&ndash;Massey decoder.
   - Monolithic KEM encapsulation and verification functions (&kappa;&#770; || &kappa;&#771; || <i>B</i> || &sigma; || &Sigma;).
   - Stream-seeded PRG generator for policy-scoped ephemeral half-radius blind noise (<b>&xi;</b><sub><i>i</i></sub>), validated across 50,000 random frame pairs (Theoretical E[<i>s</i>] = 1.898, Empirical Mean Overlap = 1.904, Empirical Minimum wt = 35 &gt; 31, Collisions = 0).
-  - Cover-free clean window geometry verifier and 9 operational &amp; adversarial scenarios:
   - 9 operational &amp; adversarial scenarios (including legacy additive/cover-free Tier-1 ablations superseded by Scenario 10):
     - **Scenarios 1&ndash;2:** Baseline authorized broadcast &amp; stateless Tier-1 intra-epoch revocation (wt = 39 &gt; 31 vs. wt = 31 &le; 31).
     - **Scenarios 3A, 3B &amp; 4:** Algebraic odd coalition (<i>T</i> = 3 in <b>F</b><sub>256</sub>, wt = 43 &gt; 38), homomorphic odd coalition (<i>T</i> = 3 in <b>G</b><sub><i>T</i></sub>, Base-3 carry avalanche 255 / 255), and even coalition (<i>T</i> = 2, unmasked <b>w</b>, <b>m</b>: 254 / 255).
@@ -304,7 +301,7 @@ If you utilize these scripts in your research, please cite the associated archiv
 ```bibtex
 @misc{chmora2026stealthabbe,
   author       = {Andrey L. Chmora},
-  title        = {Stealth ABBE: Carry-Free Homomorphic Packing, Key Aggregation and Blind Reed—Solomon Decoding},
+  title        = {Stealth ABBE: Carry-Free Homomorphic Packing, Key Aggregation and Blind Reed--Solomon Decoding},
   month        = {Dec},
   year         = {2026},
   publisher    = {Zenodo},
