@@ -52,6 +52,16 @@ function IsZeroSyndrome(vec)
     return IsZero(vec * H_T);
 end function;
 
+// Strict bounded-distance RS decoder:
+// Magma's Euclidean Decode(C, vec) may return true with cw notin C when weight > aleph.
+function DecodeBounded(vec)
+    ok, cw := Decode(C, vec);
+    if ok and IsZeroSyndrome(cw) and (Weight(vec + cw) le aleph) then
+        return true, cw;
+    end if;
+    return false, Zero(V);
+end function;
+
 function SampleSparseNoise(wt_target, lo, hi)
     assert wt_target le (hi - lo + 1);
     pool := [ lo..hi ];
@@ -209,7 +219,7 @@ xi_102 := SampleSparseNoise(22, 1, 128);
 
 // Pre-revocation Frame 101 decoded by U2
 rec_101_U2 := cw_101 + e_pol_2 + xi_101;
-ok_pre, cw_pre := Decode(C, rec_101_U2);
+ok_pre, cw_pre := DecodeBounded(rec_101_U2);
 assert ok_pre and cw_pre eq cw_101;
 E_101_cached := rec_101_U2 + cw_pre;  // exact error vector e_pol_2 + xi_101
 
@@ -217,9 +227,9 @@ E_101_cached := rec_101_U2 + cw_pre;  // exact error vector e_pol_2 + xi_101
 rec_102_U1 := cw_102 + e_pol_1 + delta_rev + xi_102;
 rec_102_U2 := cw_102 + e_pol_2 + delta_rev + xi_102;
 
-ok_u1, cw_u1 := Decode(C, rec_102_U1);
-ok_u2_dir, _ := Decode(C, rec_102_U2);
-ok_u2_naive, _ := Decode(C, rec_102_U2 + E_101_cached);
+ok_u1, cw_u1 := DecodeBounded(rec_102_U1);
+ok_u2_dir, _ := DecodeBounded(rec_102_U2);
+ok_u2_naive, _ := DecodeBounded(rec_102_U2 + E_101_cached);
 
 // Adaptive U2 strips left half [1..128] of E_101_cached to isolate pure e_pol_2
 e_pol_2_iso := E_101_cached;
@@ -227,7 +237,11 @@ for pos in [1..128] do e_pol_2_iso[pos] := F!0; end for;
 assert e_pol_2_iso eq e_pol_2;
 
 patched_adapt := rec_102_U2 + e_pol_2_iso;
-ok_u2_adapt, cw_u2_adapt := Decode(C, patched_adapt);
+ok_u2_adapt, cw_u2_adapt := DecodeBounded(patched_adapt);
+
+assert ok_u1 and cw_u1 eq cw_102;
+assert not ok_u2_dir and not ok_u2_naive;
+assert ok_u2_adapt and cw_u2_adapt eq cw_102;
 
 printf "  (1A) Disjoint xi (left half, 1 historical frame):\n";
 printf "       Active U1 wt = %o (<=31)           -> Decoded: %o\n",
@@ -246,7 +260,7 @@ for h in [1..q_hist] do
     cw_h := EncodeNS(Random(M_space));
     xi_h := SampleSparseNoise(22, 1, n);
     r_h := cw_h + e_pol_2 + xi_h;
-    ok_h, dec_h := Decode(C, r_h);
+    ok_h, dec_h := DecodeBounded(r_h);
     assert ok_h and dec_h eq cw_h;
     Append(~HistErr, r_h + dec_h);
 end for;
@@ -270,7 +284,8 @@ end for;
 xi_102_full := SampleSparseNoise(22, 1, n);
 rec_102_U2_full := cw_102 + e_pol_2 + delta_rev + xi_102_full;
 patched_mode := rec_102_U2_full + e_pol_2_mode;
-ok_mode, cw_mode := Decode(C, patched_mode);
+ok_mode, cw_mode := DecodeBounded(patched_mode);
+assert e_pol_2_mode eq e_pol_2 and ok_mode and cw_mode eq cw_102;
 
 printf "  (1B) Full-codeword xi (%o historical frames, coordinate-wise mode):\n", q_hist;
 printf "       Exact recovery of pure e_pol_2     -> %o (diff wt = %o)\n",
@@ -353,8 +368,8 @@ assert found_u eq u_rev and cw_rec_A eq cw_A1 and ok_mA and msg_rec_A eq msg_A1;
 //     - direct decoding on slot 110
 //     - inter-frame addition (slot 110 + slot 111)
 //     - scanning its own D=6 kit (cannot derive LeafKeys[u_rev + 1]!)
-ok_revA_dir, _ := Decode(C, c_pp_110);
-ok_revA_sum, _ := Decode(C, c_pp_110 + c_pp_111);
+ok_revA_dir, _ := DecodeBounded(c_pp_110);
+ok_revA_sum, _ := DecodeBounded(c_pp_110 + c_pp_111);
 ok_revA_key, _ := DeriveRevKey(D, Kits[u_rev + 1], u_rev);
 
 assert not ok_revA_dir and not ok_revA_sum and not ok_revA_key;
@@ -378,9 +393,10 @@ Delta_static := PRF_Mask255(LeafKeys[u_rev + 1], epoch_id);
 e_attr_act := SampleSparseNoise(4, 129, 255);
 e_attr_rev := SampleSparseNoise(4, 129, 255);
 
-// With tau_sc = 0, blind noise rises from w_xi = 22 to w_xi = 27 (pair collision ~ 2^-70.8!)
-xi_B1 := SampleSparseNoise(27, 1, 128);
-xi_B2 := SampleSparseNoise(27, 1, 128);
+// With tau_sc = 0, blind noise rises from w_xi = 22 to w_xi = 27 over all n = 255 coords (pair collision ~ 2^-70.79!)
+xi_B1 := SampleSparseNoise(27, 1, n);
+xi_B2 := SampleSparseNoise(27, 1, n);
+assert Weight(xi_B1) eq 27 and Weight(xi_B2) eq 27;
 
 msg_B1 := Random(M_space); cw_B1 := EncodeNS(msg_B1);
 msg_B2 := Random(M_space); cw_B2 := EncodeNS(msg_B2);
@@ -396,7 +412,7 @@ for cand_u in [0..(N_users - 1)] do
     if cand_u ne u_act then
         ok_k, k_cand := DeriveRevKey(D, Kits[u_act + 1], cand_u);
         cand_vec := c_pp_B1_act + PRF_Mask255(k_cand, epoch_id);
-        ok_dec, cw_dec := Decode(C, cand_vec);
+        ok_dec, cw_dec := DecodeBounded(cand_vec);
         // Integrity digest / Schnorr signature verification modeled by cw_dec eq cw_B1
         if ok_dec and (cw_dec eq cw_B1) then
             found_uB := cand_u;
@@ -411,11 +427,11 @@ assert found_uB eq u_rev and cw_rec_B eq cw_B1;
 revB_after_denoise := c_pp_B1_rev + e_attr_rev;  // leaves Delta_static + xi_B1
 revB_interframe    := (c_pp_B1_rev + c_pp_B2_rev); // Delta_static cancels, leaves xi_B1 + xi_B2!
 
-ok_revB_den, _ := Decode(C, revB_after_denoise);
-ok_revB_if,  _ := Decode(C, revB_interframe);
+ok_revB_den, _ := DecodeBounded(revB_after_denoise);
+ok_revB_if,  _ := DecodeBounded(revB_interframe);
 assert not ok_revB_den and not ok_revB_if;
 
-printf "  [2.3] Mode B (Asynchronous Fuzzy Attr w_pol=4, w_xi=27, Pr~2^-70.8):\n";
+printf "  [2.3] Mode B (Asynchronous Fuzzy Attr w_pol=4, w_xi=27 over n=255, Pr~2^-70.79):\n";
 printf "        Active U_%o blind scan + BM (wt=%o<=31)       -> Decoded u_rev=%o!\n",
        u_act, Weight(e_attr_act + xi_B1), found_uB;
 printf "        Revoked U_%o AFTER full denoising wt=%o/255  -> Blocked: %o\n",
@@ -434,8 +450,9 @@ for u in [0..(N_users - 1)] do
     end if;
 end for;
 
-// Pre-compute static masks for Mode B (or slot masks for Mode A)
+// Pre-compute slot masks for Mode A and static epoch masks for Mode B
 MasksA := [ (u ne u_act) select PRF_Mask255(CachedKeys[u + 1], dom_110) else Zero(V) : u in [0..(N_users - 1)] ];
+MasksB := [ (u ne u_act) select PRF_Mask255(CachedKeys[u + 1], epoch_id) else Zero(V) : u in [0..(N_users - 1)] ];
 
 BENCH_ITERS := 50;
 t1 := Cputime();
@@ -457,10 +474,11 @@ for iter in [1..10] do
     hits := 0;
     for u in [0..(N_users - 1)] do
         if u ne u_act then
-            ok_d, cw_d := Decode(C, c_pp_B1_act + MasksA[u + 1]);
+            ok_d, cw_d := DecodeBounded(c_pp_B1_act + MasksB[u + 1]);
             if ok_d and cw_d eq cw_B1 then hits +:= 1; end if;
         end if;
     end for;
+    assert hits eq 1;
 end for;
 dt_modeB_ms := ((Cputime() - t2) / 10.0) * 1000.0;
 
